@@ -1,0 +1,18 @@
+{
+  "Auditor": {
+    "role": "auditor",
+    "pw_hash": "scrypt:32768:8:1$2x0pUng6ZudoABjQ$02656d74adad427952dcb205517e63694640ed391ca656f88db1a7c888a3103e21d35617776e1a681c43222ee6d72dc9e4fce14e6f11ad84ea36dc73020151da"
+  },
+  "Betty Boop": {
+    "role": "tech",
+    "pw_hash": "scrypt:32768:8:1$0zqJaPmNbcM70I6l$776cb274b803bc1994499897686cf995bd5980c3b887b2dc676f9804f6c3858199f76579fee5d0f9b7b0976a60de24dd261cc20d908668487d46d3a950144df4"
+  },
+  "Britney Basher": {
+    "role": "installer",
+    "pw_hash": "scrypt:32768:8:1$WCqKJpIsATenZTjS$a3ef9e4768a814fb8decef6bf0f93e3080938f1e2c2adf3e819c35e8fec6a3dd60c49e742e4813ea1674901a625e549d906d5312bea976c88f9ab8a77ec03882"
+  },
+  "Bubbles McGilacutty": {
+    "role": "auditor",
+    "pw_hash": "scrypt:32768:8:1$l01Yg0tDcJMjdlbT$b71155584005e024a44d99ef0da657f6745762d5f1b645865a6f7a680af6e52eaee91d4ec7791ea733210f7dc8e4d2ab16de306d5b58b34d41ab7a0df10359dd"
+  }
+}

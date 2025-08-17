@@ -1,0 +1,13 @@
+# secrets / runtime
+config.json
+config.json.bak*
+systemd/*.env
+logs/
+status/
+
+# build/run artifacts
+*.mp3
+*.wav
+__pycache__/
+*.pyc
+csav1-venv/

@@ -1,0 +1,321 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>CSA Core</title>
+  <link rel="stylesheet" href="/static/css/main.css">
+  <!-- Leaflet (CDN). Page still works without internet; only the map tiles need it. -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+</head>
+<body>
+<header class="headerbar">
+  <div>
+    <h1>CSA Core</h1>
+    <div class="sub">
+      <strong>Device:</strong> {{ (cfg.device.device_id if cfg.device) or '' }} |
+      <strong>Site:</strong> {{ (cfg.device.site_name if cfg.device) or '' }}
+    </div>
+  </div>
+  <div class="userbox">
+    <div><strong>User:</strong> {{ user.username }} ({{ user.role }})</div>
+    <form method="post" action="/logout"><button>Logout</button></form>
+  </div>
+</header>
+
+<nav class="tabs">
+  {% if user.role in ['installer','tech'] %}
+    <button class="tablink" onclick="showTab('installer')">Installer</button>
+  {% endif %}
+  <button class="tablink" onclick="showTab('auditor')">Auditor</button>
+  {% if user.role in ['tech'] %}
+    <button class="tablink" onclick="showTab('tech')">Tech Support</button>
+  {% endif %}
+</nav>
+
+<!-- Installer Tab -->
+<section id="tab-installer" class="tabcontent" style="display:none;">
+  <div class="grid">
+    <section class="card">
+      <h2>E911 & Site</h2>
+      <label>Site Name</label>
+      <input id="siteName" placeholder="USPS — Location Name">
+      <label>E911 Address</label>
+      <input id="e911Addr" placeholder="Street, City, ST ZIP">
+      <div style="margin-top:8px;">
+        <button onclick="saveE911()">Save</button>
+        <button onclick="loadE911()">Reload</button>
+      </div>
+      <pre id="e911Box">—</pre>
+    </section>
+
+    <section class="card">
+      <h2>Installer Contact</h2>
+      <label>Installer SMS (+1-...)</label>
+      <input id="instSms" placeholder="+1-555-555-1212">
+      <label>Installer Email</label>
+      <input id="instEmail" placeholder="name@example.com">
+      <div style="margin-top:8px;">
+        <button onclick="saveInstaller()">Save</button>
+        <button onclick="loadInstaller()">Reload</button>
+      </div>
+      <pre id="instBox">—</pre>
+    </section>
+
+    <section class="card">
+      <h2>Wi-Fi</h2>
+      <label>SSID</label>
+      <input id="wifiSsid" placeholder="SSID">
+      <label>Password</label>
+      <input id="wifiPwd" placeholder="password">
+      <div style="margin-top:8px;">
+        <button onclick="saveWifi()">Save</button>
+        <button onclick="loadWifi()">Reload</button>
+      </div>
+      <pre id="wifiBox">—</pre>
+    </section>
+
+    <section class="card">
+      <h2>Commissioning</h2>
+      <button onclick="commission()">Start Commissioning</button>
+      <p class="muted">Voice-guided: SSID, password, E911, installer contact.</p>
+    </section>
+
+    <section class="card">
+      <h2>Checklist</h2>
+      <button onclick="runChecklist()">Run Checklist</button>
+      <pre id="chkBox">—</pre>
+      <button style="margin-top:8px;" onclick="finalizeInstall()">Finalize Install</button>
+      <pre id="finBox">—</pre>
+    </section>
+
+    <section class="card">
+      <h2>Speak</h2>
+      <input id="speakText" placeholder="Say something..." />
+      <button onclick="speak()">Speak</button>
+    </section>
+
+    <section class="card">
+      <h2>Connectivity</h2>
+      <button onclick="refreshModem()">Refresh Modem</button>
+      <pre id="modemBox">{{ modem | tojson(indent=2) }}</pre>
+      <button onclick="refreshATA()">Refresh ATA</button>
+      <pre id="ataBox">{{ ata | tojson(indent=2) }}</pre>
+    </section>
+
+    <section class="card">
+      <h2>Contact ID Tester</h2>
+      <input id="cidDigits" placeholder="e.g. 123418660300000" />
+      <button onclick="parseCID()">Parse & Log</button>
+      <pre id="cidBox">Awaiting input…</pre>
+    </section>
+  </div>
+</section>
+
+<!-- Auditor Tab -->
+<section id="tab-auditor" class="tabcontent" style="display:none;">
+  <div class="grid">
+    <section class="card span2">
+      <h2>Locations Map</h2>
+      <div id="map" style="height:420px;border-radius:12px;"></div>
+    </section>
+    <section class="card span2">
+      <h2>Locations List</h2>
+      <div class="tablewrap">
+        <table id="locTable">
+          <thead>
+            <tr><th>Device</th><th>Site</th><th>E911</th><th>Status</th><th>Lat</th><th>Lng</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      {% if user.role in ['auditor','tech'] %}
+      <details style="margin-top:12px;">
+        <summary>Add / Update Location</summary>
+        <div class="grid">
+          <div class="card">
+            <label>Device ID</label><input id="devId">
+            <label>Site Name</label><input id="locSite">
+            <label>E911 Address</label><input id="locAddr">
+            <label>Lat</label><input id="locLat" placeholder="36.0726">
+            <label>Lng</label><input id="locLng" placeholder="-79.7920">
+            <label>Status</label><input id="locStatus" placeholder="online|offline|pending">
+            <button onclick="upsertLocation()">Save Location</button>
+            <pre id="locBox">—</pre>
+          </div>
+        </div>
+      </details>
+      {% endif %}
+    </section>
+
+    <section class="card span2">
+      <h2>Event Log (latest)</h2>
+      <button onclick="refreshEvents()">Refresh Events</button>
+      <pre id="eventsBox">{{ events | tojson(indent=2) }}</pre>
+    </section>
+  </div>
+</section>
+
+<!-- Tech Support Tab -->
+<section id="tab-tech" class="tabcontent" style="display:none;">
+  <div class="grid">
+    <section class="card">
+      <h2>Config Update (stub)</h2>
+      <textarea id="cfgPatch" rows="8" placeholder='{"network": {"wifi": {"ssid":"X","password":"Y"}}}'></textarea>
+      <button onclick="configUpdate()">Apply Patch</button>
+      <pre id="cfgBox">—</pre>
+    </section>
+    <section class="card">
+      <h2>Upgrade (stub)</h2>
+      <button onclick="upgrade()">Run Upgrade Hook</button>
+      <pre id="upgBox">—</pre>
+    </section>
+    <section class="card span2">
+      <h2>Events</h2>
+      <button onclick="refreshEvents()">Refresh Events</button>
+      <pre id="eventsBoxTech">{{ events | tojson(indent=2) }}</pre>
+    </section>
+  </div>
+</section>
+
+<script>
+// ---------- Tab routing (fixed to init map on Auditor) ----------
+function showTab(name){
+  // hide all tabs
+  document.querySelectorAll('.tabcontent').forEach(x=>x.style.display='none');
+
+  if(name==='installer'){
+    document.getElementById('tab-installer').style.display='block';
+  }
+
+  if(name==='auditor'){
+    document.getElementById('tab-auditor').style.display='block';
+    // Initialize map and data each time the tab is shown
+    try{
+      if(typeof drawMap === 'function'){ drawMap(); }
+      if(typeof loadLocations === 'function'){ loadLocations(); }
+      // Ensure Leaflet recalculates size after becoming visible
+      if(typeof map !== 'undefined' && map && map.invalidateSize){
+        setTimeout(()=>map.invalidateSize(), 120);
+      }
+    }catch(e){ console.log('map init error', e); }
+  }
+
+  if(name==='tech'){
+    document.getElementById('tab-tech').style.display='block';
+  }
+}
+
+// default tab by role
+(function(){
+  const role = "{{ user.role }}";
+  if(role==='installer'){ showTab('installer'); loadE911(); loadInstaller(); loadWifi(); }
+  else if(role==='tech'){ showTab('tech'); }
+  else { showTab('auditor'); } // auditor is default for auditors
+})();
+
+// ---------- Shared actions ----------
+async function speak(){ const t=(document.getElementById('speakText')||{}).value||"Samantha online.";
+  await fetch('/api/speak',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})}); }
+async function health(){ const r=await fetch('/api/health'); const j=await r.json();
+  const el=document.getElementById('healthBox'); if(el) el.textContent=JSON.stringify(j,null,2); }
+async function refreshModem(){ const r=await fetch('/api/modem'); const j=await r.json();
+  const el=document.getElementById('modemBox'); if(el) el.textContent=JSON.stringify(j,null,2); }
+async function refreshATA(){ const r=await fetch('/api/ata'); const j=await r.json();
+  const el=document.getElementById('ataBox'); if(el) el.textContent=JSON.stringify(j,null,2); }
+async function parseCID(){ const i=document.getElementById('cidDigits'); const d=i?i.value.trim():"";
+  if(!d){ alert("Enter Contact ID digits"); return; }
+  const r=await fetch('/api/contactid',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({digits:d,log:true})});
+  const j=await r.json(); const box=document.getElementById('cidBox'); if(box) box.textContent=JSON.stringify(j,null,2);
+  refreshEvents(); }
+async function refreshEvents(){ const r=await fetch('/api/events?n=50'); const j=await r.json();
+  const el1=document.getElementById('eventsBox'); const el2=document.getElementById('eventsBoxTech');
+  if(el1) el1.textContent=JSON.stringify(j,null,2); if(el2) el2.textContent=JSON.stringify(j,null,2); }
+async function commission(){ await fetch('/api/commission',{method:'POST'}); alert('Commissioning started. Follow voice prompts.'); }
+
+// ---------- E911 ----------
+async function loadE911(){ const r=await fetch('/api/e911'); const j=await r.json();
+  const sn=document.getElementById('siteName'), ea=document.getElementById('e911Addr');
+  if(sn) sn.value=j.site_name||""; if(ea) ea.value=j.e911_address||"";
+  const box=document.getElementById('e911Box'); if(box) box.textContent=JSON.stringify(j,null,2); }
+async function saveE911(){ const site_name=(document.getElementById('siteName')||{}).value?.trim()||"";
+  const e911_address=(document.getElementById('e911Addr')||{}).value?.trim()||"";
+  const r=await fetch('/api/e911',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({site_name,e911_address})});
+  const j=await r.json(); const box=document.getElementById('e911Box'); if(box) box.textContent=JSON.stringify(j,null,2); }
+
+// ---------- Installer contact ----------
+async function loadInstaller(){ const r=await fetch('/api/installer_contact'); const j=await r.json();
+  const s=document.getElementById('instSms'), e=document.getElementById('instEmail');
+  if(s) s.value=j.sms||""; if(e) e.value=j.email||"";
+  const box=document.getElementById('instBox'); if(box) box.textContent=JSON.stringify(j,null,2); }
+async function saveInstaller(){ const sms=(document.getElementById('instSms')||{}).value?.trim()||"";
+  const email=(document.getElementById('instEmail')||{}).value?.trim()||"";
+  const r=await fetch('/api/installer_contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sms,email})});
+  const j=await r.json(); const box=document.getElementById('instBox'); if(box) box.textContent=JSON.stringify(j,null,2); }
+
+// ---------- Wi-Fi ----------
+async function loadWifi(){ const r=await fetch('/api/wifi'); const j=await r.json();
+  const s=document.getElementById('wifiSsid'), p=document.getElementById('wifiPwd');
+  if(s) s.value=j.ssid||""; if(p) p.value=j.password||"";
+  const box=document.getElementById('wifiBox'); if(box) box.textContent=JSON.stringify(j,null,2); }
+async function saveWifi(){ const ssid=(document.getElementById('wifiSsid')||{}).value?.trim()||"";
+  const password=(document.getElementById('wifiPwd')||{}).value?.trim()||"";
+  const r=await fetch('/api/wifi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ssid,password})});
+  const j=await r.json(); const box=document.getElementById('wifiBox'); if(box) box.textContent=JSON.stringify(j,null,2); }
+
+// ---------- Checklist + finalize ----------
+async function runChecklist(){ const r=await fetch('/api/checklist'); const j=await r.json();
+  const box=document.getElementById('chkBox'); if(box) box.textContent=JSON.stringify(j,null,2); }
+async function finalizeInstall(){ const r=await fetch('/api/install/finalize',{method:'POST'}); const j=await r.json();
+  const box=document.getElementById('finBox'); if(box) box.textContent=JSON.stringify(j,null,2); }
+
+// ---------- Auditor map/list ----------
+let map, markers=[];
+function drawMap(){
+  try{
+    if(!map){
+      map = L.map('map').setView([37.0902,-95.7129], 4); // USA view
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        {maxZoom:18, attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+    }
+  }catch(e){ console.log("Map unavailable", e); }
+}
+function clearMarkers(){ (markers||[]).forEach(m=>{ try{ map.removeLayer(m);}catch(e){} }); markers=[]; }
+function statusColor(s){ if(s==='online') return '#2ecc71'; if(s==='offline') return '#e74c3c'; if(s==='pending') return '#f1c40f'; return '#95a5a6'; }
+async function loadLocations(){
+  const r=await fetch('/api/locations'); const data=await r.json();
+  const rows=(data.locations||[]); const tb=document.querySelector('#locTable tbody'); if(tb){ tb.innerHTML=""; }
+  rows.forEach(row=>{
+    if(tb){
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${row.device_id||""}</td><td>${row.site_name||""}</td><td>${row.e911_address||""}</td><td>${row.status||""}</td><td>${row.lat||""}</td><td>${row.lng||""}</td>`;
+      tb.appendChild(tr);
+    }
+  });
+  if(map){
+    clearMarkers();
+    rows.forEach(row=>{
+      if(row.lat && row.lng){
+        const m=L.circleMarker([row.lat,row.lng],{radius:7,color:statusColor(row.status||"")})
+          .addTo(map).bindPopup(`<b>${row.site_name||""}</b><br>${row.e911_address||""}<br>Status: ${row.status||""}`);
+        markers.push(m);
+      }
+    });
+  }
+}
+async function upsertLocation(){
+  const body={device_id:(document.getElementById('devId')||{}).value?.trim()||"",
+              site_name:(document.getElementById('locSite')||{}).value?.trim()||"",
+              e911_address:(document.getElementById('locAddr')||{}).value?.trim()||"",
+              lat:parseFloat((document.getElementById('locLat')||{}).value||"0"),
+              lng:parseFloat((document.getElementById('locLng')||{}).value||"0"),
+              status:(document.getElementById('locStatus')||{}).value?.trim()||"pending"};
+  const r=await fetch('/api/locations/upsert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json(); const box=document.getElementById('locBox'); if(box) box.textContent=JSON.stringify(j,null,2);
+  loadLocations();
+}
+</script>
+</body>
+</html>
